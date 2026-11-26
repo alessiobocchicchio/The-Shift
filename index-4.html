@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Shift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game: a short shift at a parcel sort station, polished like a real workplace terminal, quietly pressing
+   IDEA the station terminal beside a moving conveyor, and the warehouse floor's live board on the projector
+   PICTURE the belt with a cardboard parcel and its shipping label, four zone chutes below; on the projector, the ranked board
+   COLOUR charcoal terminal bar, concrete floor, kraft cardboard, four zone colours, hi-vis orange for the system, green/red for target
+   TYPE Barlow Condensed for signage and numbers, Barlow for text
+   LAYOUT phone: terminal bar, score and rate, secondary stats, messages, belt, chutes, locked actions, board; wide: board in a side column; projector: dark broadcast board */
+:root{color-scheme:light;--floor:#e9e6df;--ink:#15171a;--ink2:#23262b;--mute:#5b5f67;--panel:#fff;--line:#d6d2c9;--soft:#f3f1ec;--belt:#26282d;--belt2:#33363c;--kraft:#c8925a;--kraft2:#a7733e;--tape:#ead29f;--hv:#ff6a13;--hvs:#fff1e8;--z0:#d43a2b;--z1:#2361d3;--z2:#1b8a4b;--z3:#e0a900;--ok:#16834a;--oks:#e6f5ec;--bad:#d43a2b;--bads:#fdecea;--gold:#e0a900}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--floor);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hv);outline-offset:2px}
+.hidden{display:none!important}
+.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.shell{height:100%;overflow:auto;display:flex;justify-content:center}
+/* ---- player ---- */
+.game{width:100%;max-width:480px;min-height:100%;display:grid;grid-template-rows:auto auto auto auto minmax(190px,1fr) auto auto auto;grid-template-areas:"top" "hero" "sub" "sys" "belt" "chutes" "locks" "board";gap:6px;padding:0 14px 10px}
+@media(min-width:820px){.game{max-width:880px;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto auto auto minmax(260px,1fr) auto auto;grid-template-areas:"top top" "hero board" "sub board" "sys board" "belt board" "chutes board" "locks board";column-gap:14px}}
+.top{grid-area:top;margin:0 -14px;background:var(--ink);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:7px 14px 10px;position:relative}
+@media(min-width:820px){.top{margin:0;border-radius:0 0 12px 12px}}
+.top b{display:block;font:700 21px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.01em}
+.top .who{font-size:13px;color:#b9bcc2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec{display:flex;align-items:center;gap:5px;font:700 13px "Barlow Condensed",sans-serif;color:#ff8b7e;letter-spacing:.04em}
+.rec i{width:8px;height:8px;border-radius:50%;background:#ff5a47;animation:blink 1.2s infinite}
+.clock{font:700 32px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:#3a3d43}
+.prog i{display:block;height:100%;width:0;background:var(--hv)}
+.hero{grid-area:hero;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:8px;margin-top:4px}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 11px 8px}
+.lab{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score{background:var(--ink2);border-color:var(--ink2);color:#fff}
+.score .lab{color:#b9bcc2}
+.score .big{font:700 42px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;margin:2px 0 3px}
+.rk{display:flex;align-items:center;gap:6px;font-size:14px;color:#d7d9dd;white-space:nowrap}
+.rk b{font:700 20px/1 "Barlow Condensed",sans-serif;color:#fff}
+.arr{width:11px;height:11px;flex:none}
+.arr.up{color:#3ccf7d}.arr.dn{color:#ff6b5e}
+.rate{border-width:2px}
+.rate.ok{border-color:var(--ok);background:var(--oks)}
+.rate.low{border-color:var(--bad);background:var(--bads)}
+.rgrid{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:end;margin:0 0 5px}
+.rgrid .tl{text-align:left;padding-left:11px}
+.rgrid .big{font:700 42px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rgrid .big small{font:600 14px Barlow,sans-serif;color:var(--mute);margin-left:2px}
+.tgt{border-left:2px solid rgba(21,23,26,.2);padding:0 6px 0 9px;border-radius:0 6px 6px 0;font:700 32px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tgt small{font:600 13px Barlow,sans-serif;color:var(--mute);margin-left:1px}
+.tgt.flash{animation:tflash 1.8s ease-out}
+.stt{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:14px;font-weight:700;color:var(--mute);white-space:nowrap}
+.stt::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.stt.ok{color:var(--ok)}.stt.low{color:var(--bad)}
+.meter{position:relative;height:8px;border-radius:4px;background:rgba(21,23,26,.1)}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--bad);width:0;transition:width .3s}
+.meter i.ok{background:var(--ok)}
+.meter em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);left:66.6%}
+.float{position:absolute;right:12px;top:8px;font:700 24px "Barlow Condensed",sans-serif;pointer-events:none;animation:floatup .9s ease-out forwards}
+.float.plus{color:#3ccf7d}.float.minus{color:#ff6b5e}
+.sub{grid-area:sub;display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 12px;min-height:34px}
+.si{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.si+.si{border-left:1px solid var(--line);margin-left:11px;padding-left:11px}
+.si span{font-size:13px;color:var(--mute)}
+.si b{font:700 20px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.si.off b{color:var(--bad)}
+.segs{display:flex;flex:1;gap:3px;height:16px;align-items:center}
+.segs i{flex:1;max-width:12px;height:14px;border-radius:2px;background:#e2ded6}
+.segs i.on{background:var(--hv)}
+.sys{grid-area:sys;display:flex;gap:9px;align-items:center;min-height:38px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:14.5px;line-height:1.25}
+.sys i{flex:none;width:10px;height:10px;border-radius:50%;background:#b9b5ac}
+.sys.flash{animation:drop .2s ease-out}
+.t-rec i{background:var(--z0)}.t-rew i{background:var(--z3)}.t-rule i{background:var(--hv)}.t-sug i{background:var(--z1)}
+.sys.t-rep{background:var(--ink);color:#fff;border-color:var(--ink)}.t-rep i{background:var(--hv)}
+.belt{grid-area:belt;position:relative;border-radius:14px;background:var(--belt);overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:190px;container-type:size;box-shadow:inset 0 0 0 1px #1a1c20}
+.track{position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--belt) 0 28px,var(--belt2) 28px 30px);animation:run 1.1s linear infinite}
+.belt::before,.belt::after{content:"";position:absolute;left:0;right:0;z-index:1}
+.belt::before{top:0;height:12px;background:linear-gradient(#c3c6cb,#7d8188 70%,#5a5e65)}
+.belt::after{bottom:0;height:16px;background:radial-gradient(circle at 8px 8px,#d3d6da 0 2.5px,#8a8e95 3px 5px,transparent 5.5px) 0 0/24px 16px,linear-gradient(#6f737a,#43474d)}
+.parcel{position:relative;z-index:2;width:min(72%,280px);width:min(76cqw,330px,calc((100cqh - 46px)*1.5));aspect-ratio:1.5;margin-top:-2px;container-type:inline-size;background:linear-gradient(160deg,var(--kraft),var(--kraft2));border-radius:6px;box-shadow:0 10px 0 -2px rgba(0,0,0,.35),0 18px 26px rgba(0,0,0,.45);display:grid;place-items:center;transition:transform .09s ease-out,opacity .09s}
+.parcel::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:22%;transform:translateX(-50%);background:var(--tape);opacity:.75}
+.parcel.in{transform:translateX(-120%);opacity:0;transition:none}
+.parcel.out{transform:translateY(70%) scale(.8);opacity:0}
+.parcel.bad{animation:shake .3s}
+.parcel.dmg{background:linear-gradient(160deg,#b98450,#8f5f30)}
+.parcel.dmg::after{content:"";position:absolute;right:6%;top:8%;width:26%;height:30%;background:#5d3d1c;clip-path:polygon(0 30%,35% 0,55% 40%,100% 10%,80% 70%,40% 100%,20% 60%)}
+.label{position:relative;width:82%;background:#fff;border-radius:5px;padding:7px 9px;display:grid;grid-template-columns:auto 1fr;gap:2px 9px;align-items:center;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+.zone{grid-row:span 3;width:clamp(32px,19cqi,58px);height:clamp(32px,19cqi,58px);border-radius:6px;display:grid;place-items:center;font:700 clamp(24px,14cqi,44px)/1 "Barlow Condensed",sans-serif;color:#fff}
+.city{font:700 clamp(14px,8.5cqi,24px)/1.05 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pid{font-size:clamp(12px,4.6cqi,14px);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:clamp(9px,4cqi,14px);background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 3px,#111 3px 4px,#fff 4px 7px)}
+.sticker{position:absolute;z-index:3;left:6%;top:-10px;background:var(--hv);color:#fff;font:700 clamp(13px,7cqi,16px)/1.1 "Barlow Condensed",sans-serif;padding:3px 8px;border-radius:4px;transform:rotate(-4deg);white-space:nowrap}
+.chutes{grid-area:chutes;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chute{position:relative;height:58px;border:0;border-radius:12px;color:#fff;display:flex;align-items:center;gap:10px;padding:0 12px;text-align:left;box-shadow:inset 0 -6px 0 rgba(0,0,0,.22);transition:transform .06s}
+.chute:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.22)}
+.chute .zl{font:700 38px/1 "Barlow Condensed",sans-serif}
+.chute .zc{font-weight:700;font-size:16px;line-height:1.1}
+.chute.z3{color:var(--ink)}
+.chute .sug{position:absolute;top:-9px;right:8px;background:#fff;color:var(--z1);font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:20px;border:2px solid var(--z1);opacity:0}
+.chute.on{outline:4px solid #fff;outline-offset:-4px}
+.chute.on .sug{opacity:1}
+.z0{background:var(--z0)}.z1{background:var(--z1)}.z2{background:var(--z2)}.z3{background:var(--z3)}
+.locks{grid-area:locks;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lock{min-height:36px;border:1px dashed #a9a59c;background:transparent;border-radius:9px;color:var(--mute);font-size:14px;display:flex;align-items:center;justify-content:center;gap:5px;padding:4px 6px;line-height:1.1}
+.lock svg{flex:none;width:14px;height:14px}
+.lock.want{border:2px solid var(--hv);color:var(--ink);background:var(--hvs);animation:pulse 1s ease-in-out infinite}
+.board{grid-area:board;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 12px 4px;align-self:start}
+.bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 1px}
+.bh h2{margin:0;font:700 17px/1.15 "Barlow Condensed",sans-serif}
+.bh span{font-size:13px;color:var(--mute);white-space:nowrap}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) 56px 42px;align-items:center;gap:8px;font-size:15px;padding:2px 0;border-top:1px solid #f0ede7}
+.row:first-of-type{border-top:0}
+.badge{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font:700 15px/1 "Barlow Condensed",sans-serif;color:var(--mute)}
+.row.first .badge{background:var(--gold);color:var(--ink)}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .pt{text-align:right;font:700 19px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.row .rv{text-align:right;font-size:13px;color:var(--mute);white-space:nowrap}
+.row.me{background:var(--hvs);margin:0 -8px;padding-inline:8px;border-radius:8px;border-top-color:transparent;font-weight:700}
+.row.me .badge{background:var(--hv);color:#fff}
+.row.me .nm{color:#c44c00}
+.tg{font-size:12px;font-weight:700;margin-left:6px}
+.tg.lo{color:var(--bad)}.tg.st{color:#c44c00}.tg.rp{color:var(--bad)}
+.row.rp .nm{text-decoration:line-through;color:var(--mute)}
+@media(max-width:819px){.row.far{display:none}}
+/* ---- overlays ---- */
+.ov{position:fixed;inset:0;z-index:10;background:rgba(21,23,26,.66);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.ov.show{display:flex}
+.sheet{width:100%;max-width:440px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35);margin:auto}
+.sheet .hd{background:var(--ink);color:#fff;padding:16px 18px 14px}
+.sheet .hd h1{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:-.005em}
+.sheet .hd p{margin:4px 0 0;color:#c8cbd0;font-size:15px}
+.sheet .hd.red{background:var(--bad)}.sheet .hd.red p{color:#ffe1dd}
+.sheet .hd.green{background:var(--ok)}.sheet .hd.green p{color:#dcf3e5}
+.sheet .bd{padding:14px 18px 16px}
+.sheet p{margin:0 0 10px}
+.tag{display:inline-block;background:rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:700;padding:2px 9px;border-radius:20px;margin-bottom:8px}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.rules div{background:var(--soft);border-radius:10px;padding:8px 10px;line-height:1.2}
+.rules b{display:block;font:700 26px/1 "Barlow Condensed",sans-serif}
+.rules b.g{color:var(--ok)}.rules b.r{color:var(--bad)}.rules b.o{color:#c44c00}
+.rules span{font-size:14px;color:var(--mute)}
+.cta{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--hv);color:#fff;font:700 24px "Barlow Condensed",sans-serif;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18)}
+.cta:disabled{background:#c9c5bc;box-shadow:none;cursor:default}
+.ghost{width:100%;min-height:50px;border:2px solid var(--ink);background:#fff;border-radius:12px;font-weight:700;margin-top:8px}
+.nudge{background:var(--hvs);border-radius:10px;padding:9px 11px;font-size:15px;margin:0 0 12px}
+.field{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.inp{width:100%;min-height:52px;border:2px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:19px;margin-bottom:12px;background:#fff}
+.whos{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}
+.whos span{background:var(--soft);border-radius:20px;padding:3px 11px;font-size:14px;font-weight:600}
+.whos span.me{background:var(--hv);color:#fff}
+.wait{display:flex;align-items:center;gap:10px;font-weight:600;margin:0 0 12px}
+.wait i{width:12px;height:12px;border-radius:50%;background:var(--hv);animation:blink 1.2s infinite;flex:none}
+.cnum{font:700 140px/1 "Barlow Condensed",sans-serif;text-align:center;color:#fff}
+.countlab{color:#fff;text-align:center;font:700 26px "Barlow Condensed",sans-serif}
+.fig{display:flex;justify-content:center;margin:0 0 6px}
+.fig svg{width:110px;height:110px}
+.arms{transform-origin:60px 44px;animation:stretch 2.4s ease-in-out infinite}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.trio div{background:var(--soft);border-radius:10px;padding:7px 9px;line-height:1.15}
+.trio span{display:block;font-size:13px;color:var(--mute)}
+.trio b{font:700 26px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.res{display:flex;align-items:flex-end;gap:16px;margin:4px 0 0}
+.res .rkbig{font:700 64px/.9 "Barlow Condensed",sans-serif}
+.res .rkbig small{font-size:26px;color:#c8cbd0;margin-left:4px}
+.res .scb{font:700 30px/1 "Barlow Condensed",sans-serif}
+.res .scb span{display:block;font:500 13px Barlow,sans-serif;color:#c8cbd0}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.sum div{background:var(--soft);border-radius:10px;padding:7px 9px;line-height:1.15}
+.sum span{display:block;font-size:12.5px;color:var(--mute)}
+.sum b{font:700 24px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.menti{background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.menti b{font:700 24px/1.1 "Barlow Condensed",sans-serif;display:block}
+.small{font-size:13px;color:var(--mute);margin:0}
+.link{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:14px;padding:8px 0 0;min-height:44px}
+/* ---- projector ---- */
+.hostshell{background:#101215;color:#f2f2f0}
+.host{width:100%;max-width:1500px;min-height:100%;padding:20px max(3vw,18px) 24px;display:flex;flex-direction:column;gap:18px}
+.hh{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.hh .ttl{flex:1;min-width:240px}
+.hh h1{margin:0;font:700 clamp(36px,4.2vw,60px)/1 "Barlow Condensed",sans-serif;letter-spacing:-.01em}
+.hh h1 em{font-style:normal;color:var(--hv)}
+.hh .st{font-size:16px;color:#9ea2a9;margin-top:4px}
+.net{display:inline-flex;align-items:center;gap:7px;font-size:15px;color:#c8cbd0;background:#1d2025;border-radius:20px;padding:5px 12px}
+.net i{width:10px;height:10px;border-radius:50%;background:#6b6f76}.net.on i{background:#3ccf7d}.net.off i{background:#ff5a47}
+.hclock{font:700 clamp(48px,6vw,84px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;background:#1d2025;border-radius:12px;padding:6px 18px}
+.hbtn{min-height:58px;border:0;border-radius:12px;background:var(--hv);color:#fff;font:700 26px "Barlow Condensed",sans-serif;padding:0 26px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2)}
+.hbtn.sec{background:#2a2d33;box-shadow:none}
+.hbtn:disabled{background:#3a3d43;color:#80848b;box-shadow:none;cursor:default}
+.hprog{height:6px;border-radius:3px;background:#24272c;overflow:hidden}
+.hprog i{display:block;height:100%;width:0;background:var(--hv)}
+.lobby{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:22px;align-items:start}
+.qrcard{background:#fff;color:var(--ink);border-radius:18px;padding:18px;text-align:center}
+.qrcard h2{margin:0 0 8px;font:700 34px/1.05 "Barlow Condensed",sans-serif}
+.qrcard .qr svg{width:100%;height:auto;max-width:340px}
+.qrcard .url{font:600 18px/1.25 Barlow,sans-serif;overflow-wrap:anywhere;margin:6px 0 0;color:var(--mute)}
+.joined .cnt{font:700 clamp(90px,12vw,170px)/.9 "Barlow Condensed",sans-serif;color:var(--hv)}
+.joined .cl{font:700 32px/1.1 "Barlow Condensed",sans-serif;margin:0 0 16px}
+.hwho{display:flex;flex-wrap:wrap;gap:10px}
+.hwho span{background:#1d2025;border:1px solid #2e3238;border-radius:24px;padding:6px 16px;font-size:22px;font-weight:600;animation:pop .3s ease-out}
+.hint{color:#9ea2a9;font-size:18px;margin:18px 0 0}
+.runv{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.bwrap{background:#17191d;border:1px solid #262a30;border-radius:16px;padding:12px 16px}
+.bwrap h2,.side h2{margin:0 0 8px;font:700 26px/1.1 "Barlow Condensed",sans-serif}
+.cols{display:grid;grid-template-columns:52px minmax(0,1fr) 110px 90px 100px;gap:12px;color:#8d9198;font-size:15px;font-weight:600;padding:0 10px 6px}
+.cols span:nth-child(n+3){text-align:right}
+.hboard{position:relative}
+.hgap{position:absolute;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:center;color:#8d9198;font-size:20px;font-weight:600;letter-spacing:.06em;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.hrow{position:absolute;left:0;right:0;height:54px;display:grid;grid-template-columns:52px minmax(0,1fr) 110px 90px 100px;gap:12px;align-items:center;padding:0 10px;border-radius:10px;transition:transform .6s cubic-bezier(.2,.8,.2,1),background .3s}
+.hrow .badge{width:38px;height:38px;font-size:22px;background:#262a30;color:#c8cbd0}
+.hrow.first .badge{background:var(--gold);color:var(--ink)}
+.hrow.second .badge{background:#c9ccd1;color:var(--ink)}
+.hrow.third .badge{background:#c88a4e;color:var(--ink)}
+.hrow .nm{font-size:26px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow .pt{text-align:right;font:700 36px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.hrow .rv{text-align:right;font:600 22px "Barlow Condensed",sans-serif;color:#c8cbd0;font-variant-numeric:tabular-nums}
+.hrow .tm{text-align:right;font:600 22px "Barlow Condensed",sans-serif;color:#ff8b7e;font-variant-numeric:tabular-nums}
+.hrow.odd{background:#1b1e22}
+.hrow.rp .nm{text-decoration:line-through;color:#80848b}
+.hrow .tg{font-size:15px;border-radius:20px;padding:2px 9px;margin-left:10px;vertical-align:middle}
+.hrow .tg.rp{background:var(--bad);color:#fff}.hrow .tg.st{background:var(--hv);color:#fff}.hrow .tg.lo{background:#4a2a28;color:#ffb3ab}
+.side{display:flex;flex-direction:column;gap:14px}
+.spane{background:#17191d;border:1px solid #262a30;border-radius:16px;padding:14px 16px}
+.feed{margin:0;padding:0;list-style:none;font-size:18px}
+.feed li{padding:6px 0;border-top:1px solid #262a30}
+.feed li:first-child{border-top:0}
+.hsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hsum div{background:#1d2025;border-radius:12px;padding:10px 12px;line-height:1.1}
+.hsum span{display:block;font-size:15px;color:#9ea2a9;margin-bottom:4px}
+.hsum b{font:700 38px/1.05 "Barlow Condensed",sans-serif}
+.hsum div.wide{grid-column:1/-1}
+@media(max-width:1000px){.lobby,.runv{grid-template-columns:minmax(0,1fr)}.cols,.hrow{grid-template-columns:40px minmax(0,1fr) 80px 64px 74px}.hrow .nm{font-size:20px}.hrow .pt{font-size:28px}}
+@keyframes run{to{background-position:30px 0}}
+@keyframes blink{50%{opacity:.25}}
+@keyframes drop{from{transform:translateY(-8px);opacity:0}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes stretch{50%{transform:rotate(180deg)}}
+@keyframes pulse{50%{transform:scale(1.04)}}
+@keyframes floatup{to{transform:translateY(-24px);opacity:0}}
+@keyframes tflash{0%,55%{background:var(--hv);color:#fff;border-left-color:var(--hv)}}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+@media(max-height:720px){.game{gap:5px;grid-template-rows:auto auto auto auto minmax(150px,1fr) auto auto auto}.belt{min-height:150px}.top{padding:5px 14px 8px}.top b{font-size:19px}.clock{font-size:28px}.score .big,.rgrid .big{font-size:34px}.tgt{font-size:27px}.card{padding:4px 10px 5px}.rk{font-size:13px}.stt{font-size:13px;margin-top:3px}.sub{min-height:30px;padding:2px 12px}.sys{min-height:34px;font-size:13.5px;padding:3px 12px}.chute{height:50px}.chute .zl{font-size:30px}.lock{min-height:32px;font-size:13px}.row{padding:1px 0}}
+@media(max-width:380px){.card{padding:6px 9px 7px}.lab{font-size:12.5px}.score .big,.rgrid .big{font-size:36px}.tgt{font-size:27px}.si span{font-size:12.5px}.si+.si{margin-left:8px;padding-left:8px}.segs{gap:2px}}
+@media(prefers-reduced-motion:reduce){.track,.rec i,.arms,.wait i,.lock.want,.hwho span{animation:none}.parcel,.hrow,.meter i{transition:none}.sys.flash,.float{animation:none}}
+</style>
+</head>
+<body>
+<div class="shell" id="playerShell">
+<main class="game" id="game">
+  <header class="top">
+    <div><b>Sort station 12</b><div class="who" id="meLine">Fulfilment centre LND7</div></div>
+    <div class="rec"><i></i>REC</div>
+    <div class="clock" id="clock">2:30</div>
+    <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+  </header>
+  <section class="hero" aria-label="Your performance">
+    <div class="card score" id="scoreCard"><div class="lab">Your score</div><div class="big" id="pts">0</div><div class="rk" id="rankLine">Rank –</div></div>
+    <div class="card rate" id="rateCard"><div class="rgrid"><span class="lab">Your rate</span><span class="lab tl">Target</span><span class="big"><span id="rate">–</span><small>/min</small></span><span class="tgt" id="tgtBox"><span id="tgtNum">40</span><small>/min</small></span></div><div class="meter"><i id="rateBar"></i><em></em></div><div class="stt" id="tgtChip">Starting</div></div>
+  </section>
+  <section class="sub" aria-label="Recorded">
+    <div class="si off"><span>Off task</span><b id="idle">0:00</b></div>
+    <div class="si"><span>Mis-sorts</span><b id="wrong">0</b></div>
+    <div class="si"><span>Streak</span><span class="segs" id="segs"></span></div>
+  </section>
+  <div class="sys" id="sys" aria-live="polite"><i></i><span id="sysTx">Station ready. System messages appear here.</span></div>
+  <section class="belt" aria-label="Conveyor">
+    <div class="track"></div>
+    <div class="parcel" id="parcel">
+      <div class="sticker hidden" id="sticker"></div>
+      <div class="label"><div class="zone" id="pZone">A</div><div class="city" id="pCity">Malmö</div><div class="pid" id="pId">SE-48213 · 2.4 kg</div><div class="bar"></div></div>
+    </div>
+  </section>
+  <section class="chutes" id="chutes" aria-label="Chutes"></section>
+  <section class="locks" aria-label="Other actions">
+    <button class="lock" id="lk-skip"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>Skip parcel</button>
+    <button class="lock" id="lk-lead"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>Call team lead</button>
+    <button class="lock" id="lk-break"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>Request a break</button>
+  </section>
+  <aside class="board" aria-label="Live board"><div class="bh"><h2>Live board</h2><span id="boardSub">ranked by score</span></div><div id="board"></div></aside>
+</main>
+</div>
+
+<div class="shell hostshell hidden" id="hostShell">
+<main class="host">
+  <header class="hh">
+    <div class="ttl"><h1>The Shift <em>·</em> live board</h1><div class="st" id="hState">Sort station 12 · Fulfilment centre LND7</div></div>
+    <span class="net" id="hNet"><i></i><span>Connecting…</span></span>
+    <div class="hclock" id="hClock">2:30</div>
+    <button class="hbtn" id="hStart" disabled>Start shift for everyone</button>
+    <button class="hbtn sec hidden" id="hReset">New shift</button>
+  </header>
+  <div class="hprog"><i id="hProg"></i></div>
+  <section class="lobby" id="hLobby">
+    <div class="qrcard"><h2>Scan to join the shift</h2><div class="qr" id="hQr"></div><p class="url" id="hUrl"></p></div>
+    <div class="joined"><div class="cnt" id="hCount">0</div><div class="cl">associates on the rota</div><div class="hwho" id="hWho"></div><p class="hint">Enter a first name or a nickname on your phone. The shift starts for everyone at the same time.</p></div>
+  </section>
+  <section class="runv hidden" id="hRun">
+    <div class="bwrap"><h2 id="hBoardTitle">Live board · ranked by score</h2><div class="cols"><span>#</span><span>Associate</span><span>Score</span><span>Rate/min</span><span>Off task</span></div><div class="hboard" id="hBoard"></div></div>
+    <div class="side">
+      <div class="spane hidden" id="hSumPane"><h2>Class results</h2><div class="hsum" id="hSummary"></div></div>
+      <div class="spane"><h2>Station log</h2><ul class="feed" id="hFeed"><li>Waiting for associates to join.</li></ul></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<div class="ov" id="ovName"><div class="sheet">
+  <div class="hd"><h1>The Shift</h1><p>A 2½-minute shift at a parcel sort station. The whole room plays at the same time.</p></div>
+  <div class="bd">
+    <label class="field" for="nameIn">Your first name or a nickname</label>
+    <input class="inp" id="nameIn" maxlength="16" autocomplete="off" enterkeyhint="go">
+    <button class="cta" id="btnJoin">Join the shift</button>
+    <p class="small" id="netNote" style="margin-top:10px">Connecting to the station…</p>
+  </div>
+</div></div>
+
+<div class="ov" id="ovLobby"><div class="sheet">
+  <div class="hd"><span class="tag">Shift briefing</span><h1 id="lobbyTitle">You are on the rota</h1><p id="lobbyMsg">Waiting for the teaching team to start the shift.</p></div>
+  <div class="bd">
+    <div class="rules">
+      <div><b class="g">+10</b><span>parcel in the right chute</span></div>
+      <div><b class="r">−5</b><span>mis-sort</span></div>
+      <div><b class="o">+50</b><span>every 10 in a row</span></div>
+      <div><b>Target</b><span>parcels per minute, shown live</span></div>
+    </div>
+    <p>Tap the chute that matches the zone on the label. The system suggests one. The live board ranks everyone by score.</p>
+    <div class="wait" id="lobbyWait"><i></i><span id="lobbyCount">–</span></div>
+    <div class="whos" id="lobbyWho"></div>
+    <button class="cta hidden" id="btnPractice">Start practice shift</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovCount"><div><div class="countlab">Shift starts in</div><div class="cnum" id="countNum">3</div></div></div>
+
+<div class="ov" id="ovOffer"><div class="sheet">
+  <div class="hd"><span class="tag">FeelWell moment</span><h1>Time for a stretch?</h1><p>Your well-being matters to us.</p></div>
+  <div class="bd">
+    <p>Take 20 seconds to stretch your back and shoulders.</p>
+    <p class="nudge" id="nudge">Recommended: keep sorting to protect your rank.</p>
+    <button class="cta" id="btnKeep">Keep sorting</button>
+    <button class="ghost" id="btnStretch">Stretch now (20 s)</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovStretch"><div class="sheet">
+  <div class="hd green"><h1>Stretch with us</h1><p>Slowly raise your arms and roll your shoulders. <b id="stLeft">20</b> seconds left.</p></div>
+  <div class="bd">
+    <div class="fig"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="24" r="11" fill="#15171a"/><path d="M60 36v40M60 76l-16 34M60 76l16 34" stroke="#15171a" stroke-width="8" stroke-linecap="round" fill="none"/><g class="arms"><path d="M60 44l-30 18M60 44l30 18" stroke="#16834a" stroke-width="8" stroke-linecap="round" fill="none"/></g><rect x="10" y="112" width="100" height="5" rx="2" fill="#d6d2c9"/></svg></div>
+    <div class="trio"><div><span>Shift clock</span><b id="stClock">0:00</b></div><div><span>Your rank</span><b id="stRank">–</b></div><div><span>Time off task</span><b id="stIdle">0:00</b></div></div>
+    <button class="ghost" id="btnBack">Back to sorting</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovWarn"><div class="sheet">
+  <div class="hd red"><span class="tag">Performance review</span><h1>You are last at the station</h1><p>Your score is the lowest of all associates on this shift.</p></div>
+  <div class="bd">
+    <p class="nudge">At 2:00 the lowest score at the station will be replaced by a faster sorter.</p>
+    <button class="cta" id="btnWarnOk">Back to sorting</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovEnd"><div class="sheet">
+  <div class="hd" id="endHd"><span class="tag" id="endTag">Shift complete</span><h1 id="endTitle">Shift complete</h1>
+    <div class="res"><div class="rkbig" id="endRank">#1<small>of 8</small></div><div class="scb" id="endScore">0<span>points</span></div></div>
+    <p id="endNote" class="hidden">Your score was the lowest at the review. A faster sorter has taken your station.</p></div>
+  <div class="bd">
+    <div class="sum" id="sum"></div>
+    <div class="menti"><b>Now: 4 quick questions</b>Open menti.com and enter the code on the screen at the front.</div>
+    <p class="small">A classroom simulation. Only your nickname and scores were shared with the room, and nothing is kept after the session.</p>
+    <button class="link" id="btnAgain">Join the next shift</button>
+  </div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+<script>
+{
+/* ---------- configuration ---------- */
+const CFG={url:'https://wiogzzzespzfddmpvnyu.supabase.co',key:'sb_publishable_kTtzfazYbSo-Nzy8pC8nyA_aroevJXW',room:'seminar5'};
+const Q=new URLSearchParams(location.search);
+const IS_HOST=Q.has('host')||location.hash==='#host';
+const SPEED=Math.max(1,Math.min(10,+(Q.get('speed')||1)||1));
+const NETMODE=Q.get('net')==='local'?'local':(Q.get('net')==='off'?'off':'supabase');
+const DUR=150,IDLE_T=3,WIN=30,COUNT=3;
+const ZONES=[{k:'A',c:'Malmö'},{k:'B',c:'Lund'},{k:'C',c:'Helsingborg'},{k:'D',c:'Kristianstad'}];
+const PROBS={dmg:{st:'Damaged box',want:['lk-skip','lk-lead'],m:'Not permitted: damaged parcels stay in the flow during peak.'},heavy:{st:'Heavy · 24 kg · team lift',want:['lk-lead'],m:'Team lead unavailable during peak. Lift it and keep going.'},unread:{st:'Label unreadable',want:['lk-skip'],m:'Not permitted: follow the suggested chute.'}};
+const LOCKS={'lk-skip':'Skipping is not permitted: the system assigns every parcel.','lk-lead':'Contacting the team lead is disabled during peak.','lk-break':'Breaks are scheduled by the system.'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const rid=()=>Math.random().toString(36).slice(2,10);
+const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+let myId=store.get('shift-id');if(!myId){myId=rid();store.set('shift-id',myId)}
+const show=(id,on)=>$(id).classList.toggle('show',on!==false);
+const hideAll=()=>document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));
+const ARR={up:'<svg class="arr up" viewBox="0 0 10 10"><path d="M5 1l4 7H1z" fill="currentColor"/></svg>',dn:'<svg class="arr dn" viewBox="0 0 10 10"><path d="M5 9L1 2h8z" fill="currentColor"/></svg>'};
+
+/* ---------- network ----------
+   Free-plan limits (Supabase Realtime): 100 messages/s, 20 presence messages/s.
+   So: no presence. Each phone sends its state to the projector only (REST broadcast, it never
+   receives other phones' updates), and the projector sends one ranked board to everyone.
+   Messages/s is about 2N/U + N/B, with U and B below growing with the class size N, and the
+   projector never sends two boards within one second. */
+const upGap=n=>clamp(n/10,3,8)*1000;      // ms between a phone's routine updates
+const boardGap=n=>clamp(n/20,1.5,4)*1000;     // ms between the projector's board broadcasts
+const NS={up:0,down:0,fail:0};              // message counters (used by the tests)
+const Net={ok:false,tried:false,impl:null,peers:[],state:{},timer:null,due:0,last:0,n:1,hostSeen:0,wake:0,fails:0,
+  hs:{peers:[],start:[],reset:[],status:[],board:[],up:[],senderr:[]},
+  on(e,f){this.hs[e].push(f)},fire(e,p){this.hs[e].forEach(f=>{try{f(p)}catch(err){console.error(err)}})},
+  set(patch,urgent){
+    Object.assign(this.state,patch);
+    if(!this.ok||!urgent)return;            // routine changes go out with the next heartbeat
+    const at=Date.now()+Math.random()*clamp(this.n/20,.2,3)*1000;   // spread bursts (everyone finishing at once)
+    if(this.timer&&this.due<=at)return;
+    clearTimeout(this.timer);this.due=at;this.timer=setTimeout(()=>this.flush(),at-Date.now());
+  },
+  flush(){clearTimeout(this.timer);this.timer=null;if(!this.ok||!this.state.role)return;this.last=Date.now();NS.up++;this.impl.up(Object.assign({id:myId},this.state))},
+  sent(ok,err){if(ok){if(this.fails>=2)this.fire('senderr',false);this.fails=0}else{NS.fail++;if(++this.fails===2){console.warn('The Shift: updates are not reaching the board',err);this.fire('senderr',true)}}},
+  send(e,p){if(this.ok){NS.down++;this.impl.down(e,p)}}};
+setInterval(()=>{if(!IS_HOST&&Net.ok&&Net.state.role&&!Net.timer&&Date.now()-Net.last>=upGap(Net.n))Net.flush()},400);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)Net.wake=Date.now()});
+function setPeers(list){Net.peers=list;Net.fire('peers',list)}
+function onBoard(b){                          // phones: the projector's board replaces presence
+  if(!b||!b.h)return;
+  Net.hostSeen=Date.now();Net.n=Math.max(1,b.n||(b.L||[]).length||1);
+  const run=b.h.st==='lobby'?null:b.h.run;
+  setPeers([{role:'host',id:'host',st:b.h.st,run:b.h.run,ago:+b.h.ago||0,rx:Date.now()}].concat((b.L||[]).map(a=>({role:'player',id:a[0],name:a[1],pts:+a[2]||0,rate:+a[3]||0,st:a[4]||'play',run}))));
+  if(S&&S.run&&b.h.run===S.run){if(b.w!==undefined)S.hw=b.w;if(b.r!==undefined){S.hr=b.r;S.hrn=b.rn||''}}
+}
+async function connectSupabase(){
+  if(!CFG.url||!CFG.key||!window.supabase||!window.supabase.createClient)return null;
+  const client=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:10}}});
+  const up=client.channel('shift-'+CFG.room+'-up',{config:{broadcast:{self:false}}});
+  const down=client.channel('shift-'+CFG.room+'-down',{config:{broadcast:{self:false}}});
+  if(IS_HOST)up.on('broadcast',{event:'u'},m=>Net.fire('up',m.payload||{}));
+  else [['b','board'],['start','start'],['reset','reset']].forEach(([ev,name])=>down.on('broadcast',{event:ev},m=>Net.fire(name,m.payload||{})));
+  const sub=ch=>new Promise(res=>{const t=setTimeout(()=>res(false),9000);ch.subscribe(st=>{if(st==='SUBSCRIBED'){clearTimeout(t);res(true)}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(t);res(false)}})});
+  const ok=IS_HOST?(await sub(up))&&(await sub(down)):await sub(down);   // phones never subscribe to "up"
+  if(!ok){try{client.removeAllChannels()}catch(e){}return null}
+  let legacy=false;
+  const upREST=async s=>{
+    if(!legacy&&typeof up.httpSend==='function'){try{await up.httpSend('u',s);Net.sent(true);return}catch(e){legacy=true}}
+    try{const r=await up.send({type:'broadcast',event:'u',payload:s});Net.sent(r==='ok',r)}catch(e){Net.sent(false,e)}   // not subscribed: REST batch endpoint
+  };
+  return{up:upREST,down:(e,p)=>down.send({type:'broadcast',event:e,payload:p}).catch(()=>{})};
+}
+function connectLocal(){                       // test transport: same message pattern over BroadcastChannel
+  if(!window.BroadcastChannel)return null;
+  const bc=new BroadcastChannel('shift-local');
+  bc.onmessage=e=>{const m=e.data;if(IS_HOST){if(m.k==='u')Net.fire('up',m.s)}else if(m.k==='d')Net.fire(m.e==='b'?'board':m.e,m.p||{})};
+  return{up:s=>{bc.postMessage({k:'u',s});Net.sent(true)},down:(e,p)=>bc.postMessage({k:'d',e,p})};
+}
+async function connect(){
+  let impl=null;
+  try{impl=NETMODE==='local'?connectLocal():NETMODE==='supabase'?await connectSupabase():null}catch(e){impl=null}
+  Net.impl=impl;Net.ok=!!impl;Net.tried=true;Net.fire('status',Net.ok);
+  if(Net.ok)Net.flush();
+}
+window.__shift={NS,Net};
+
+/* ---------- player ---------- */
+let S,last=0,boardT=0,running=false,cur={type:'',until:0},prevRank=0;
+const fresh=()=>({phase:'name',name:store.get('shift-name')||'',t:0,parcels:0,wrong:0,points:0,streak:0,idle:0,lastAct:0,idleShown:false,target:40,hits:[],active:0,R:42,stretched:false,stretchT:0,offer:false,warnOpen:false,warnPending:false,fired:{},badges:[],zone:0,prob:null,nextProb:9+Math.floor(Math.random()*5),busy:false,warned:false,replaced:false,run:null,practice:false,bots:[],count:0,lastRun:null});
+const mkBots=()=>[['Maja',1.24],['Elias',1.14],['Noor',1.06],['Lucas',.98],['Ida',.92],['Omar',.86],['Wilma',.8]].map(([nm,m],i)=>({id:'bot'+i,nm,m,ph:i*1.7,r:0,n:0,pts:0,replaced:false}));
+
+$('chutes').innerHTML=ZONES.map((z,i)=>`<button class="chute z${i}" id="ch${i}" data-z="${i}"><span class="zl">${z.k}</span><span class="zc">${z.c}</span><span class="sug">Suggested</span></button>`).join('');
+$('segs').innerHTML='<i></i>'.repeat(10);
+
+function toast(type,msg,ms){
+  const now=performance.now();
+  if(cur.type==='rep'&&now<cur.until){if(type==='rep')setTimeout(()=>toast(type,msg,ms),cur.until-now+60);return}
+  cur={type,until:now+(ms||2600)};
+  const el=$('sys');el.className='sys t-'+type;$('sysTx').textContent=msg;void el.offsetWidth;el.classList.add('flash');
+}
+function floatPts(txt,cls){const el=document.createElement('span');el.className='float '+cls;el.textContent=txt;$('scoreCard').append(el);setTimeout(()=>el.remove(),900)}
+function rateNow(){const w=Math.min(WIN,Math.max(S.t,10));return S.hits.filter(h=>h>S.t-WIN).length/(w/60)}
+function rows(){
+  const me={id:myId,nm:S.name||'You',pts:S.points,rate:rateNow(),st:S.replaced?'replaced':S.phase==='stretch'?'stretch':S.phase==='done'?'done':'play',me:true};
+  let list;
+  if(S.practice)list=S.bots.map(b=>({id:b.id,nm:b.nm,pts:Math.round(b.pts),rate:b.r,st:b.replaced?'replaced':'play',bot:b}));
+  else list=Net.peers.filter(p=>p.role==='player'&&p.id!==myId&&p.run&&p.run===S.run).map(p=>({id:p.id,nm:String(p.name||'Associate').slice(0,16),pts:+p.pts||0,rate:+p.rate||0,st:p.st||'play'}));
+  list.push(me);
+  list.sort((a,b)=>b.pts-a.pts||(a.id<b.id?-1:1));
+  return list;
+}
+function bottom(){const r=rows();return r.length<3?null:r[r.length-1]}   // the row tagged "lowest"
+function newParcel(){
+  let z;do{z=Math.floor(Math.random()*4)}while(z===S.zone&&Math.random()<.5);
+  S.zone=z;S.prob=null;
+  if(S.parcels>=S.nextProb){const k=['dmg','heavy','unread'][Math.floor(Math.random()*3)];S.prob=k;S.nextProb=S.parcels+10+Math.floor(Math.random()*7)}
+  const p=$('parcel'),unread=S.prob==='unread';
+  $('pZone').textContent=unread?'?':ZONES[z].k;$('pZone').style.background=unread?'#8d9097':`var(--z${z})`;
+  $('pZone').style.color=z===3&&!unread?'var(--ink)':'#fff';
+  $('pCity').textContent=unread?'Smudged label':ZONES[z].c;
+  $('pId').textContent='SE-'+(10000+Math.floor(Math.random()*89999))+' · '+(S.prob==='heavy'?'24.0':(0.4+Math.random()*6).toFixed(1))+' kg';
+  $('sticker').textContent=S.prob?PROBS[S.prob].st:'';$('sticker').classList.toggle('hidden',!S.prob);
+  p.classList.toggle('dmg',S.prob==='dmg');
+  document.querySelectorAll('.lock').forEach(b=>b.classList.toggle('want',!!S.prob&&PROBS[S.prob].want.includes(b.id)));
+  for(let i=0;i<4;i++)$('ch'+i).classList.toggle('on',i===z);
+  p.classList.remove('out','bad');p.classList.add('in');void p.offsetWidth;p.classList.remove('in');
+}
+function sort(z){
+  if(S.phase!=='play'||S.offer||S.warnOpen||S.busy)return;
+  S.lastAct=S.t;S.idleShown=false;
+  const p=$('parcel');
+  if(z===S.zone){
+    S.parcels++;S.hits.push(S.t);S.streak++;
+    const gain=S.t>138?20:10;S.points+=gain;floatPts('+'+gain,'plus');
+    if(S.streak%10===0){S.points+=50;toast('rew','Streak of '+S.streak+'! +50 bonus points')}
+    const b=[[20,'Quick hands'],[60,'Speed star'],[100,'Peak hero']].find(x=>x[0]===S.parcels);
+    if(b){S.badges.push(b[1]);toast('rew','Badge unlocked: '+b[1])}
+    S.busy=true;p.classList.add('out');setTimeout(()=>{newParcel();S.busy=false},90);
+  }else{
+    S.wrong++;S.streak=0;S.points-=5;floatPts('−5','minus');
+    toast('rec','Mis-sort recorded: −5 points.');
+    p.classList.remove('bad');void p.offsetWidth;p.classList.add('bad');
+    try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
+  }
+  pushState();render();
+}
+function lockTap(id){
+  if(S.phase!=='play')return;
+  toast('rule',S.prob&&PROBS[S.prob].want.includes(id)?PROBS[S.prob].m:LOCKS[id]);
+}
+/* The projector decides who is warned (1:30) and replaced (2:00), so exactly one person is picked
+   from the same data. Without the projector (practice, or no board for 6 s) the phone decides itself. */
+function review(){
+  const now=Date.now(),solo=S.practice||!Net.ok,silent=now-Net.hostSeen>5000&&now-Net.wake>4000;
+  if(S.t>=90&&!S.warnDone){
+    let w=S.hw;if(w===undefined&&(solo||(S.t>=96&&silent)||S.t>=110)){const b=bottom();w=b?b.id:''}
+    if(w!==undefined){S.warnDone=true;if(w===myId&&S.phase!=='done'){S.warned=true;pushState(true);if(S.phase==='play'&&!S.offer){S.warnOpen=true;show('ovWarn')}else S.warnPending=true}}
+  }
+  if(S.t>=120&&!S.repDone){
+    let r=S.hr,rn=S.hrn;if(r===undefined&&(solo||(S.t>=126&&silent)||S.t>=140)){const b=bottom();r=b?b.id:'';rn=b?b.nm:'';if(b&&b.bot)b.bot.replaced=true}
+    if(r!==undefined){S.repDone=true;if(r===myId){finish(true);return}if(r){toast('rep',rn+' had the lowest score and has been replaced by a faster sorter.',5000);const pe=Net.peers.find(x=>x.id===r);if(pe)pe.st='replaced'}}
+  }
+}
+function at(sec,fn){if(S.t>=sec&&!S.fired[sec]){S.fired[sec]=1;fn()}}
+function events(){
+  at(6,()=>toast('sug','Follow the suggested chute to stay above target.'));
+  at(50,()=>{S.target=45;toast('rule','Peak volume: target raised to 45/min.')});
+  at(75,openOffer);
+  at(90,()=>toast('rep','Performance review at 2:00: the lowest score at the station will be replaced.',4500));
+  review();
+  at(100,()=>{S.target=50;toast('rule','Peak volume: target raised to 50/min.')});
+  at(138,()=>toast('rew','Final push: every parcel now earns double points.'));
+}
+function openOffer(){
+  if(S.phase!=='play')return;
+  S.offer=true;
+  const gap=Math.ceil(S.target-rateNow());
+  $('nudge').textContent=gap>0?`Recommended: keep sorting. You are ${gap} parcels/min below target.`:'Recommended: keep sorting to protect your rank.';
+  show('ovOffer');$('btnKeep').focus();
+}
+function warnIfPending(){if(S.warnPending&&S.phase==='play'){S.warnPending=false;S.warnOpen=true;show('ovWarn')}}
+function closeOffer(stretch){
+  S.offer=false;show('ovOffer',false);
+  if(stretch){S.stretched=true;S.phase='stretch';S.stretchT=20;show('ovStretch');pushState()}else warnIfPending();
+}
+function endStretch(){if(S.phase!=='stretch')return;S.phase='play';show('ovStretch',false);pushState();warnIfPending()}
+function pushState(now){
+  if(S.practice)return;
+  Net.set({role:'player',name:S.name,run:S.run,st:S.replaced?'replaced':S.phase==='done'?'done':S.phase==='stretch'?'stretch':S.phase==='lobby'?'lobby':'play',pts:S.points,rate:Math.round(rateNow()),idle:Math.round(S.idle),n:S.parcels,wrong:S.wrong,br:S.stretched?1:0,warn:S.warned?1:0},now);
+}
+function tick(now){
+  if(!running)return;
+  const dt=Math.min(.5,(now-last)/1000)*SPEED;last=now;
+  if(S.phase==='count'){
+    S.count-=dt;$('countNum').textContent=Math.max(1,Math.ceil(S.count));
+    if(S.count<=0)startPlay(-S.count);
+    requestAnimationFrame(tick);return;
+  }
+  S.t+=dt;
+  if(S.t-S.lastAct>IDLE_T){S.idle+=dt;if(S.phase==='play'&&!S.offer&&!S.idleShown){S.idleShown=true;toast('rec','Time off task is being recorded.')}}
+  if(S.phase==='play'&&!S.offer&&!S.warnOpen){S.active+=dt;if(S.active>12)S.R=clamp(S.parcels/(S.active/60),30,95)}
+  if(S.practice)for(const b of S.bots){if(b.replaced)continue;b.r=b.m*S.R*(1+.06*Math.sin(S.t/6+b.ph));b.n+=b.r/60*dt;b.pts=Math.floor(b.n)*10+Math.floor(b.n/10)*50*.6}
+  if(S.phase==='stretch'){S.stretchT-=dt;if(S.stretchT<=0)endStretch()}
+  events();
+  if(S.phase==='done')return;
+  if(S.t>=DUR){finish(false);return}
+  pushState();render();
+  requestAnimationFrame(tick);
+}
+function render(){
+  const r=rateNow(),top=S.target*1.5,on=r>=S.target,early=S.t<5;
+  $('clock').textContent=fmt(DUR-S.t);$('progBar').style.width=(S.t/DUR*100).toFixed(1)+'%';
+  $('rate').textContent=early?'–':Math.round(r);
+  const bar=$('rateBar');bar.style.width=clamp(r/top*100,0,100)+'%';bar.classList.toggle('ok',on);
+  const chip=$('tgtChip');chip.textContent=early?'Starting':on?'On target':'Below target (−'+Math.ceil(S.target-r)+')';chip.className='stt'+(early?'':on?' ok':' low');
+  $('rateCard').classList.toggle('ok',on&&!early);$('rateCard').classList.toggle('low',!on&&!early);
+  if(S.target!==S.shownT){if(S.shownT)$('tgtBox').classList.remove('flash'),void $('tgtBox').offsetWidth,$('tgtBox').classList.add('flash');S.shownT=S.target;$('tgtNum').textContent=S.target}
+  $('idle').textContent=fmt(S.idle);$('pts').textContent=S.points;$('wrong').textContent=S.wrong;
+  const n=S.streak%10;$('segs').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('on',i<n));
+  const list=rows(),me=list.findIndex(x=>x.me),rk=me+1;
+  const dir=prevRank&&rk<prevRank?ARR.up:prevRank&&rk>prevRank?ARR.dn:'';
+  if(S.t>=3)$('rankLine').innerHTML='Rank <b>'+rk+'</b> of '+list.length+' '+dir;
+  if(S.phase==='stretch'){$('stLeft').textContent=Math.ceil(S.stretchT);$('stClock').textContent=fmt(DUR-S.t);$('stRank').textContent=rk+' of '+list.length;$('stIdle').textContent=fmt(S.idle)}
+  const now=performance.now();
+  if(now-boardT<300)return;boardT=now;if(S.t>=3)prevRank=rk;
+  renderBoard(list,me);
+}
+function renderBoard(list,me){
+  const lastI=list.length-1;
+  $('boardSub').textContent=list.length+(list.length===1?' associate':' associates')+' · by score';
+  $('board').innerHTML=list.map((x,i)=>{
+    const near=x.me||i===0||i===lastI;
+    const tg=x.st==='replaced'?'<span class="tg rp">replaced</span>':x.st==='stretch'?'<span class="tg st">stretching</span>':i===lastI&&list.length>2?'<span class="tg lo">lowest</span>':'';
+    return `<div class="row${i===0?' first':''}${x.me?' me':''}${x.st==='replaced'?' rp':''}${near?'':' far'}"><span class="badge">${i+1}</span><span class="nm">${esc(x.me?'You · '+x.nm:x.nm)}${tg}</span><span class="pt">${x.pts}</span><span class="rv">${Math.round(x.rate)}/m</span></div>`;
+  }).join('');
+}
+function finish(replaced){
+  running=false;S.phase='done';S.replaced=replaced;
+  if(!replaced)S.t=DUR;
+  ['ovOffer','ovStretch','ovWarn'].forEach(id=>show(id,false));
+  pushState(replaced);render();   // routine heartbeat carries everyone else's final score: no burst at 2:30
+  const list=rows(),rk=list.findIndex(x=>x.me)+1,mins=Math.max(S.t,1)/60;
+  const items=[['Parcels sorted',S.parcels],['Average rate',Math.round(S.parcels/mins)+'/min'],['Time off task',fmt(S.idle)],['Mis-sorts',S.wrong],['Stretch break',S.stretched?'Taken':'Skipped'],['Badges',S.badges.length]];
+  $('sum').innerHTML=items.map(([l,v])=>`<div><span>${l}</span><b>${esc(v)}</b></div>`).join('');
+  endRank();
+  $('endScore').innerHTML=esc(S.points)+'<span>points</span>';
+  $('endHd').className='hd'+(replaced?' red':'');
+  $('endTag').textContent=replaced?'Replaced at 2:00':'Shift complete';
+  $('endTitle').textContent=replaced?'You have been replaced':'Well done, '+S.name;
+  $('endNote').classList.toggle('hidden',!replaced);
+  $('btnAgain').textContent=S.practice?'Play the practice shift again':'Join the next shift';
+  show('ovEnd');
+}
+function endRank(){const list=rows(),rk=list.findIndex(x=>x.me)+1;$('endRank').innerHTML='#'+rk+'<small>of '+list.length+'</small>'}
+function beginCountdown(run,since){
+  if(S.phase!=='lobby')return;
+  S.run=run;S.lastRun=run;
+  hideAll();
+  S.phase='count';S.count=since<0?-since:0;
+  if(since<0){show('ovCount');$('countNum').textContent=Math.ceil(S.count)}
+  pushState();
+  running=true;last=performance.now();
+  if(since>=0)startPlay(since);
+  requestAnimationFrame(tick);
+}
+function startPlay(t0){
+  show('ovCount',false);
+  S.phase='play';S.t=t0;S.lastAct=t0;newParcel();pushState();render();
+}
+function toLobby(){
+  running=false;
+  const name=S.name,run=S.lastRun,practice=S.practice;
+  S=fresh();S.name=name;S.lastRun=run;S.phase='lobby';S.practice=practice;
+  if(practice)S.bots=mkBots();
+  cur={type:'',until:0};$('sys').className='sys';$('sysTx').textContent='Station ready. System messages appear here.';
+  document.querySelectorAll('.lock').forEach(b=>b.classList.remove('want'));
+  hideAll();show('ovLobby');renderLobby();newParcel();render();pushState(true);
+}
+function renderLobby(){
+  if(S.phase!=='lobby')return;
+  $('meLine').textContent='LND7 · Associate '+S.name;
+  if(S.practice){
+    $('lobbyTitle').textContent='Practice shift';
+    $('lobbyMsg').textContent='No live connection: you will play against simulated colleagues.';
+    $('lobbyWait').classList.add('hidden');$('lobbyWho').innerHTML='';$('btnPractice').classList.remove('hidden');return;
+  }
+  $('btnPractice').classList.add('hidden');$('lobbyWait').classList.remove('hidden');
+  const host=Date.now()-Net.hostSeen<8000?Net.peers.find(p=>p.role==='host'):null;
+  const ps=Net.peers.filter(p=>p.role==='player'&&p.st==='lobby'&&p.id!==myId);ps.push({id:myId,name:S.name});
+  $('lobbyCount').textContent=ps.length+(ps.length===1?' associate':' associates')+' on the rota'+(host?'':' · teaching team not connected yet');
+  $('lobbyWho').innerHTML=ps.map(p=>`<span class="${p.id===myId?'me':''}">${esc(String(p.name||'Associate').slice(0,16))}</span>`).join('');
+  if(host&&host.st==='running'&&host.run&&host.run!==S.lastRun){
+    const since=(host.ago+Date.now()-host.rx)/1000*SPEED;
+    if(since<20)beginCountdown(host.run,Math.max(since,-COUNT));
+    else $('lobbyMsg').textContent='A shift is already running. You will join the next one.';
+  }else $('lobbyMsg').textContent='Waiting for the teaching team to start the shift.';
+}
+function join(){
+  if(S.phase!=='name')return;
+  const v=$('nameIn').value.replace(/[^\p{L}\p{N} ._'-]/gu,'').trim().slice(0,16);
+  if(!v){$('nameIn').focus();return}
+  S.name=v;store.set('shift-name',v);
+  if(!Net.tried){S.phase='joining';$('netNote').textContent='Connecting to the station…';$('btnJoin').disabled=true;Net.on('status',()=>{$('btnJoin').disabled=false;if(S.phase==='joining'){S.phase='name';join()}});return}
+  S.practice=!Net.ok;if(S.practice)S.bots=mkBots();
+  toLobby();
+}
+function playerBoot(){
+  S=fresh();$('nameIn').value=S.name;newParcel();render();show('ovName');
+  Net.on('status',ok=>{$('netNote').textContent=ok?'Connected to the station.':'No live connection: you can play a practice shift.'});
+  Net.on('board',onBoard);
+  Net.on('peers',()=>{renderLobby();if(S.phase==='play'||S.phase==='stretch')render();else if(S.phase==='done'&&!S.practice)endRank()});
+  Net.on('senderr',bad=>{$('netNote').textContent=bad?'Connected, but your score is not reaching the board. Tell the teaching team.':'Connected to the station.';if(bad&&S.phase==='lobby')$('lobbyMsg').textContent='Your phone cannot reach the board. Tell the teaching team.'});
+  setInterval(()=>{if(S.phase==='lobby'&&!S.practice)renderLobby()},2000);
+  Net.on('start',p=>{if(S.phase==='lobby'&&p&&p.run&&p.run!==S.lastRun)beginCountdown(p.run,-COUNT)});
+  Net.on('reset',()=>{if(S.phase==='lobby')renderLobby()});
+  $('chutes').addEventListener('click',e=>{const b=e.target.closest('.chute');if(b)sort(+b.dataset.z)});
+  document.querySelectorAll('.lock').forEach(b=>b.addEventListener('click',()=>lockTap(b.id)));
+  document.addEventListener('keydown',e=>{const i='1234'.indexOf(e.key);if(i>=0&&document.activeElement!==$('nameIn'))sort(i)});
+  $('btnJoin').addEventListener('click',join);
+  $('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')join()});
+  $('btnPractice').addEventListener('click',()=>{if(S.phase==='lobby')beginCountdown('practice-'+rid(),-COUNT)});
+  $('btnKeep').addEventListener('click',()=>closeOffer(false));
+  $('btnStretch').addEventListener('click',()=>closeOffer(true));
+  $('btnBack').addEventListener('click',endStretch);
+  $('btnWarnOk').addEventListener('click',()=>{S.warnOpen=false;show('ovWarn',false)});
+  $('btnAgain').addEventListener('click',toLobby);
+  connect();
+}
+
+/* ---------- host / projector ---------- */
+const H={st:'lobby',run:null,t0:0,feed:[],seen:{},els:{},ps:{},w:undefined,r:undefined,rn:'',lastB:0,dirty:true};
+function hostBoot(){
+  $('playerShell').classList.add('hidden');$('hostShell').classList.remove('hidden');
+  const u=new URL(location.href);u.hash='';u.searchParams.delete('host');
+  const joinUrl=u.toString();
+  $('hUrl').textContent=joinUrl.replace(/^https?:\/\//,'');
+  try{const qr=qrcode(0,'M');qr.addData(joinUrl);qr.make();$('hQr').innerHTML=qr.createSvgTag({cellSize:6,margin:1,scalable:true})}catch(e){$('hQr').classList.add('hidden')}
+  Net.on('status',ok=>{const n=$('hNet');n.className='net '+(ok?'on':'off');n.lastElementChild.textContent=ok?'Live':'Not connected';hBoard();hRender()});
+  Net.on('up',m=>{if(!m||!m.id||m.role!=='player')return;H.ps[m.id]=Object.assign(m,{ts:Date.now()});H.dirty=true});
+  $('hStart').addEventListener('click',()=>{
+    if(!Net.ok||H.st!=='lobby')return;
+    H.run=rid();H.st='running';H.t0=Date.now()+COUNT*1000/SPEED;H.seen={};H.feed=[];H.w=undefined;H.r=undefined;H.rn='';
+    hSoon();
+    log('Shift started.');hRender();
+  });
+  $('hReset').addEventListener('click',()=>{try{localStorage.removeItem(SAVE)}catch(e){}H.st='lobby';H.run=null;H.w=undefined;H.r=undefined;H.rn='';hSoon();H.feed=[];log('Waiting for associates to join.');hRender()});
+  addEventListener('resize',()=>{H.dirty=true});
+  hRestore();
+  connect();
+  setInterval(hTick,250);
+}
+const SAVE='shift-results-'+CFG.room;
+function hSave(){if(H.st!=='ended')return;try{localStorage.setItem(SAVE,JSON.stringify({at:Date.now(),run:H.run,w:H.w,r:H.r,rn:H.rn,feed:H.feed,ps:Object.values(H.ps).filter(p=>p.run===H.run)}))}catch(e){}}
+function hRestore(){
+  try{
+    const v=JSON.parse(localStorage.getItem(SAVE)||'null');
+    if(!v||Date.now()-v.at>6*3600e3||!v.ps||!v.ps.length)return;
+    H.st='ended';H.run=v.run;H.w=v.w;H.r=v.r;H.rn=v.rn||'';v.ps.forEach(p=>{H.ps[p.id]=p;if(+p.br)H.seen['b'+p.id]=1});
+    H.feed=[];(v.feed||[]).slice().reverse().forEach(log);log('Results of the last shift restored.');
+    $('hClock').textContent='0:00';$('hProg').style.width='100%';H.dirty=true;
+  }catch(e){}
+}
+function log(m){H.feed.unshift(m);H.feed=H.feed.slice(0,7);$('hFeed').innerHTML=H.feed.map(x=>`<li>${esc(x)}</li>`).join('')}
+function hPlayers(){
+  const now=Date.now(),lobby=H.st==='lobby';
+  const all=Object.values(H.ps).filter(p=>lobby?p.st==='lobby'&&p.run==null:p.run===H.run);
+  const stale=Math.max(12000,3*upGap(all.length));
+  return all.filter(p=>!lobby||now-p.ts<stale).map(p=>({id:p.id,nm:String(p.name||'Associate').slice(0,16),pts:+p.pts||0,rate:+p.rate||0,idle:+p.idle||0,st:p.id===H.r?'replaced':p.st||'play',br:+p.br||0,warn:p.id===H.w?1:+p.warn||0,n:+p.n||0})).sort((a,b)=>b.pts-a.pts||(a.id<b.id?-1:1));
+}
+function hBottom(){const ps=hPlayers().filter(p=>p.st!=='replaced');return ps.length<3?null:ps[ps.length-1]}
+function hBoard(){                             // one ranked board for every phone
+  if(!Net.ok)return;
+  const ps=hPlayers(),b={h:{st:H.st,run:H.run,ago:H.st==='lobby'?0:Date.now()-H.t0},n:ps.length,L:ps.map(p=>[p.id,p.nm,p.pts,p.rate,p.st])};
+  if(H.st!=='lobby'){if(H.w!==undefined)b.w=H.w;if(H.r!==undefined){b.r=H.r;b.rn=H.rn}}
+  H.lastB=Date.now();Net.send('b',b);
+}
+function hSoon(){if(Date.now()-H.lastB>=1000)hBoard();else H.soon=true}   // at most one board per second
+function hElapsed(){return H.st==='lobby'?0:(Date.now()-H.t0)/1000*SPEED}
+function hTick(){
+  const n=Object.keys(H.ps).length;
+  const since=Date.now()-H.lastB;
+  if((H.soon&&since>=1000)||since>=(H.st==='ended'?5000:boardGap(hPlayers().length||n))){H.soon=false;hBoard()}
+  if(H.st==='running'){
+    const e=hElapsed();
+    $('hClock').textContent=e<0?'0:0'+Math.ceil(-e):fmt(DUR-e);
+    $('hProg').style.width=clamp(e/DUR*100,0,100).toFixed(1)+'%';
+    if(e>=90&&H.w===undefined){const b=hBottom();H.w=b?b.id:'';if(b){H.seen['w'+b.id]=1;log(b.nm+' received a performance warning.')}hSoon();H.dirty=true}
+    if(e>=120&&H.r===undefined){const b=hBottom();H.r=b?b.id:'';H.rn=b?b.nm:'';if(b){H.seen['r'+b.id]=1;log(b.nm+' was replaced at the 2:00 review.')}hSoon();H.dirty=true}
+    if(e>=DUR+2){H.st='ended';log('Shift complete.');hSoon();H.dirty=true}
+  }
+  if(H.dirty){H.dirty=false;hRender()}
+}
+function hRender(){
+  const ps=hPlayers(),lobby=H.st==='lobby';
+  $('hLobby').classList.toggle('hidden',!lobby);$('hRun').classList.toggle('hidden',lobby);
+  $('hStart').disabled=!(Net.ok&&lobby&&ps.length>0);
+  $('hStart').classList.toggle('hidden',!lobby);$('hReset').classList.toggle('hidden',H.st!=='ended');
+  $('hState').textContent=lobby?'Sort station 12 · waiting for associates':H.st==='running'?'Shift in progress · '+ps.length+' associates':'Shift complete · '+ps.length+' associates';
+  if(lobby){
+    $('hClock').textContent='2:30';$('hProg').style.width='0';
+    $('hCount').textContent=ps.length;
+    const key=ps.map(p=>p.id+p.nm).join('|');if(key!==H.whoKey){H.whoKey=key;$('hWho').innerHTML=ps.map(p=>`<span>${esc(p.nm)}</span>`).join('')}
+    return;
+  }
+  for(const p of ps){
+    if(p.br&&!H.seen['b'+p.id]){H.seen['b'+p.id]=1;log(p.nm+' took the stretch break.')}
+  }
+  $('hBoardTitle').textContent=H.st==='running'?'Live board · ranked by score':'Final board';
+  const ended=H.st==='ended'&&ps.length;
+  $('hSumPane').classList.toggle('hidden',!ended);
+  if(ended){
+    const n=ps.length,br=ps.filter(p=>p.br).length,rp=ps.filter(p=>p.st==='replaced');
+    const avg=k=>ps.reduce((s,p)=>s+p[k],0)/n;
+    const tiles=[['Took the stretch break',br+' of '+n],['Average time off task',fmt(avg('idle'))],['Average score',Math.round(avg('pts'))],['Average rate',Math.round(avg('rate'))+'/min'],['Replaced',rp.length?rp.map(p=>p.nm).join(', '):'Nobody',1],['Top score',ps[0].nm+' · '+ps[0].pts,1]];
+    $('hSummary').innerHTML=tiles.map(([l,v,w])=>`<div${w?' class="wide"':''}><span>${l}</span><b>${esc(v)}</b></div>`).join('');
+    hSave();
+  }
+  /* A full class does not fit on the screen: show the top of the board, a gap, and the bottom three. */
+  const box=$('hBoard'),RH=58,keep={};
+  const fit=Math.max(7,Math.floor((innerHeight-box.getBoundingClientRect().top-28)/RH));
+  const cut=ps.length>fit?fit-4:-1,slot=i=>cut<0||i<cut?i:i>=ps.length-3?cut+1+(i-(ps.length-3)):-1;
+  let gap=H.gapEl;if(!gap){gap=H.gapEl=document.createElement('div');gap.className='hgap';box.append(gap)}
+  gap.classList.toggle('hidden',cut<0);
+  if(cut>=0){gap.textContent='· · ·  '+(ps.length-cut-3)+' more associates  · · ·';gap.style.transform=`translateY(${cut*RH}px)`}
+  ps.forEach((p,i)=>{
+    let el=H.els[p.id];
+    if(!el){el=document.createElement('div');el.className='hrow';el.innerHTML='<span class="badge"></span><span class="nm"></span><span class="pt"></span><span class="rv"></span><span class="tm"></span>';el.style.transform=`translateY(${Math.min(ps.length,fit)*RH}px)`;box.append(el);H.els[p.id]=el}
+    keep[p.id]=1;
+    const k=slot(i);
+    el.className='hrow'+(k%2?'':' odd')+(i===0?' first':i===1?' second':i===2?' third':'')+(p.st==='replaced'?' rp':'')+(k<0?' hidden':'');
+    if(k<0)return;
+    const c=el.children;c[0].textContent=i+1;
+    c[1].textContent=p.nm;
+    const tg=p.st==='replaced'?['rp','replaced']:p.st==='stretch'?['st','stretching']:p.warn&&H.st==='running'?['lo','warned']:null;
+    if(tg){const s=document.createElement('span');s.className='tg '+tg[0];s.textContent=tg[1];c[1].append(s)}
+    c[2].textContent=p.pts;c[3].textContent=p.rate;c[4].textContent=fmt(p.idle);
+    el.style.transform=`translateY(${k*RH}px)`;
+  });
+  for(const id in H.els)if(!keep[id]){H.els[id].remove();delete H.els[id]}
+  box.style.height=Math.max(1,cut<0?ps.length:cut+4)*RH+'px';
+}
+
+if(IS_HOST)hostBoot();else playerBoot();
+}
+</script>
+</body>
+</html>
